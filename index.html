@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS AI Trading System v2.0 — Bot Virtual</title>
+  <meta name="description" content="NEXUS AI Trading System v2.0 — Dashboard de trading virtual con señales automáticas BTC, ETH, SOL, BNB y más." />
+  <meta property="og:title" content="NEXUS AI Trading System v2.0" />
+  <meta property="og:description" content="Dashboard de trading virtual con señales automáticas en tiempo real." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-root:    #030a10;
+      --bg-panel:   #06131d;
+      --bg-row:     #040b11;
+      --bg-hover:   #0a1c28;
+      --bg-select:  #0d2236;
+      --border:     #0e2d45;
+      --border-dim: #081820;
+      --accent:     #00d4ff;
+      --accent-dim: rgba(0,212,255,0.08);
+      --text-main:  #d0e8f5;
+      --text-muted: #3a7a9a;
+      --text-dim:   #1a5570;
+      --bull:       #00ff88;
+      --bear:       #ff4455;
+      --warn:       #ffc832;
+      --bull-bg:    rgba(0,255,136,0.08);
+      --bear-bg:    rgba(255,68,85,0.08);
+      --warn-bg:    rgba(255,200,50,0.08);
+      --bull-bd:    rgba(0,255,136,0.25);
+      --bear-bd:    rgba(255,68,85,0.25);
+      --warn-bd:    rgba(255,200,50,0.25);
+      --font-mono:  'Share Tech Mono', monospace;
+      --font-hud:   'Orbitron', monospace;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0,0,0,0.07) 3px,
+        rgba(0,0,0,0.07) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .wrapper {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 18px 16px 32px;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      text-align: center;
+      padding: 20px 0 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      position: relative;
+    }
+
+    .header::before,
+    .header::after {
+      content: '◈';
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+      font-size: 18px;
+    }
+    .header::before { left: 0; }
+    .header::after  { right: 0; }
+
+    .title {
+      font-family: var(--font-hud);
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--accent);
+      letter-spacing: 5px;
+      text-shadow: 0 0 30px rgba(0,212,255,0.35);
+      animation: titleGlow 3s ease-in-out infinite;
+    }
+
+    @keyframes titleGlow {
+      0%,100% { text-shadow: 0 0 20px rgba(0,212,255,0.3); }
+      50%      { text-shadow: 0 0 40px rgba(0,212,255,0.6), 0 0 80px rgba(0,212,255,0.2); }
+    }
+
+    .subtitle {
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 3px;
+      margin-top: 5px;
+    }
+
+    /* ── STATUS BAR ── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .status-bar .sep { color: var(--border); }
+
+    .pulse-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--bull);
+      display: inline-block;
+      animation: blink 1.4s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%,100% { opacity:1; box-shadow: 0 0 6px var(--bull); }
+      50%      { opacity:0.2; box-shadow: none; }
+    }
+
+    .status-live   { color: var(--bull); }
+    .status-timer  { font-family: var(--font-hud); color: var(--accent); font-size: 11px; }
+    .status-right  { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+
+    /* ── STATS ROW ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 9px 12px;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-family: var(--font-hud);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat-value.pos  { color: var(--bull); }
+    .stat-value.neg  { color: var(--bear); }
+    .stat-value.mute { color: var(--text-muted); }
+
+    /* ── MARKET TABLE ── */
+    .table-wrap {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .table-head {
+      display: grid;
+      grid-template-columns: 120px 130px 90px 110px 100px 90px 80px;
+      padding: 8px 14px;
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 1.5px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-row);
+    }
+
+    .mrow {
+      display: grid;
+      grid-template-columns: 120px 130px 90px 110px 100px 90px 80px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border-dim);
+      align-items: center;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .mrow:last-child { border-bottom: none; }
+    .mrow:hover      { background: var(--bg-hover); }
+    .mrow.selected   { background: var(--bg-select); border-left: 2px solid var(--accent); }
+    .mrow.flash-up   { animation: flashUp 0.4s ease; }
+    .mrow.flash-dn   { animation: flashDn 0.4s ease; }
+
+    @keyframes flashUp { 0%,100%{background:transparent} 50%{background:rgba(0,255,136,0.07)} }
+    @keyframes flashDn { 0%,100%{background:transparent} 50%{background:rgba(255,68,85,0.07)} }
+
+    .sym {
+      font-family: var(--font-hud);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .sym span { color: var(--text-dim); font-size: 9px; font-weight: 400; }
+
+    .price-cell { font-size: 12px; color: #e0eef5; font-weight: 500; }
+
+    .chg { font-size: 11px; }
+    .chg.up  { color: var(--bull); }
+    .chg.dn  { color: var(--bear); }
+
+    .rsi-wrap { display: flex; align-items: center; gap: 6px; }
+    .rsi-track { width: 42px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .rsi-fill  { height: 100%; border-radius: 2px; transition: width 0.4s; }
+
+    .badge {
+      display: inline-block;
+      font-size: 9px;
+      letter-spacing: 1px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      text-align: center;
+    }
+
+    .trend-bull { background: var(--bull-bg); color: var(--bull); border: 1px solid var(--bull-bd); }
+    .trend-bear { background: var(--bear-bg); color: var(--bear); border: 1px solid var(--bear-bd); }
+
+    .sig-buy  { background: var(--bull-bg); color: var(--bull); border: 1px solid var(--bull-bd); }
+    .sig-sell { background: var(--bear-bg); color: var(--bear); border: 1px solid var(--bear-bd); }
+    .sig-hold { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); }
+
+    .vol-cell { font-size: 10px; color: var(--text-muted); }
+
+    /* ── BOTTOM PANELS ── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 11px 13px;
+    }
+
+    .panel-title {
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 2px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 7px;
+      margin-bottom: 9px;
+    }
+
+    /* Log */
+    .log-entry {
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 3px 0;
+      border-bottom: 1px solid var(--border-dim);
+      line-height: 1.4;
+    }
+    .log-entry:last-child { border-bottom: none; }
+    .log-ts  { color: var(--text-dim); margin-right: 6px; }
+    .log-buy  { color: var(--bull); }
+    .log-sell { color: var(--bear); }
+    .log-info { color: var(--accent); }
+
+    /* Sparkline */
+    .sparkline {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 48px;
+      margin-bottom: 6px;
+    }
+    .spark-bar {
+      flex: 1;
+      border-radius: 1px 1px 0 0;
+      min-height: 2px;
+      transition: height 0.3s;
+    }
+    .spark-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    /* Signal dist */
+    .sig-dist { display: flex; gap: 0; }
+    .sig-bar-wrap { flex: 1; }
+    .sig-bar-label { font-size: 9px; color: var(--text-dim); margin-bottom: 4px; }
+    .sig-bar-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+    .sig-bar-fill  { height: 100%; border-radius: 3px; transition: width 0.4s; }
+    .sig-bar-count { font-family: var(--font-hud); font-size: 12px; }
+    .sig-dist-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    /* ── FOOTER ── */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 12px;
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .footer a { color: var(--text-dim); text-decoration: none; }
+    .footer a:hover { color: var(--accent); }
+
+    /* ── DETAIL PANEL (hidden by default) ── */
+    .detail-panel {
+      display: none;
+      background: var(--bg-panel);
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      animation: slideIn 0.2s ease;
+    }
+    .detail-panel.open { display: block; }
+
+    @keyframes slideIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+
+    .detail-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+    .detail-item .dl { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; margin-bottom: 3px; }
+    .detail-item .dv { font-family: var(--font-hud); font-size: 12px; color: var(--text-main); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 860px) {
+      .stats-grid { grid-template-columns: repeat(3,1fr); }
+      .table-head, .mrow { grid-template-columns: 100px 110px 80px 95px 88px 80px 70px; font-size: 11px; }
+      .bottom-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .title { font-size: 14px; letter-spacing: 3px; }
+      .stats-grid { grid-template-columns: repeat(2,1fr); }
+      .table-head { display: none; }
+      .mrow { grid-template-columns: 90px 1fr 70px 70px; font-size: 11px; }
+      .mrow > *:nth-child(5),
+      .mrow > *:nth-child(6),
+      .mrow > *:nth-child(7) { display: none; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .detail-grid { grid-template-columns: repeat(2,1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="title">NEXUS AI TRADING SYSTEM</div>
+    <div class="subtitle">V2.0 · VIRTUAL MODE · SIMULATED MARKET DATA · MONITOR PÚBLICO</div>
+  </header>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <span class="pulse-dot"></span>
+    <span class="status-live">ACTIVO</span>
+    <span class="sep">|</span>
+    <span>MODO: VIRTUAL 🧪</span>
+    <span class="sep">|</span>
+    <span>9 PARES · SCAN 3s</span>
+    <span class="sep">|</span>
+    <span id="scan-ts">ÚLTIMO SCAN: —</span>
+    <div class="status-right">
+      <span>UPTIME:</span>
+      <span class="status-timer" id="timer">00:00:00</span>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Balance</div>
+      <div class="stat-value" id="s-balance">$999.99</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">PnL Sesión</div>
+      <div class="stat-value mute" id="s-pnl">$0.00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Operaciones</div>
+      <div class="stat-value mute" id="s-trades">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-value mute" id="s-wr">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Señales Activas</div>
+      <div class="stat-value" id="s-signals">—</div>
+    </div>
+  </div>
+
+  <!-- DETAIL PANEL -->
+  <div class="detail-panel" id="detail-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span style="font-family:var(--font-hud);font-size:13px;color:var(--accent)" id="detail-sym">—</span>
+      <span style="font-size:9px;color:var(--text-dim);cursor:pointer;" onclick="closeDetail()">[ CERRAR ✕ ]</span>
+    </div>
+    <div class="detail-grid" id="detail-grid"></div>
+  </div>
+
+  <!-- MARKET TABLE -->
+  <div class="table-wrap">
+    <div class="table-head">
+      <span>ACTIVO</span>
+      <span>PRECIO</span>
+      <span>CAMBIO</span>
+      <span>RSI</span>
+      <span>TENDENCIA</span>
+      <span>SEÑAL</span>
+      <span>VOL 24H</span>
+    </div>
+    <div id="market-body"></div>
+  </div>
+
+  <!-- BOTTOM PANELS -->
+  <div class="bottom-grid">
+
+    <!-- LOG -->
+    <div class="panel">
+      <div class="panel-title">▸ LOG DE ACTIVIDAD</div>
+      <div id="activity-log"></div>
+    </div>
+
+    <!-- SPARKLINE -->
+    <div class="panel">
+      <div class="panel-title">▸ BTC/USDT — HISTORIAL PRECIO</div>
+      <div class="sparkline" id="sparkline"></div>
+      <div class="spark-meta">
+        <span id="spark-lo">—</span>
+        <span style="color:var(--accent)" id="spark-now">—</span>
+        <span id="spark-hi">—</span>
+      </div>
+    </div>
+
+    <!-- SIGNALS -->
+    <div class="panel">
+      <div class="panel-title">▸ DISTRIBUCIÓN DE SEÑALES</div>
+      <div class="sig-dist-grid">
+        <div>
+          <div class="sig-bar-label" style="color:var(--bull)">BUY</div>
+          <div class="sig-bar-track"><div class="sig-bar-fill" id="bar-buy" style="background:var(--bull)"></div></div>
+          <div class="sig-bar-count" style="color:var(--bull)" id="cnt-buy">0</div>
+        </div>
+        <div>
+          <div class="sig-bar-label" style="color:var(--bear)">SELL</div>
+          <div class="sig-bar-track"><div class="sig-bar-fill" id="bar-sell" style="background:var(--bear)"></div></div>
+          <div class="sig-bar-count" style="color:var(--bear)" id="cnt-sell">0</div>
+        </div>
+        <div>
+          <div class="sig-bar-label" style="color:var(--warn)">HOLD</div>
+          <div class="sig-bar-track"><div class="sig-bar-fill" id="bar-hold" style="background:var(--warn)"></div></div>
+          <div class="sig-bar-count" style="color:var(--warn)" id="cnt-hold">0</div>
+        </div>
+      </div>
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;">
+        <div class="panel-title" style="margin-bottom:6px;">▸ TOP SEÑAL ACTIVA</div>
+        <div id="top-signal" style="font-size:11px;color:var(--text-main);">—</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <span>
+      <span class="pulse-dot" style="width:5px;height:5px;"></span>
+      NEXUS AI TRADING SYSTEM v2.0 · MODO VIRTUAL
+    </span>
+    <span>ARIEL © 2026 · SANTA FE, AR</span>
+    <span>
+      <a href="https://github.com/ariel40v" target="_blank">github.com/ariel40v</a>
+    </span>
+  </footer>
+
+</div><!-- /wrapper -->
+
+<script>
+  // ── INITIAL DATA ──
+  const BASE = [
+    { id:'btc',  sym:'BTC',  quote:'USDT', price:73890.12, rsi:59.9, trend:'BEARISH', vol:'$38.2B' },
+    { id:'eth',  sym:'ETH',  quote:'USDT', price:2314.32,  rsi:62.1, trend:'BEARISH', vol:'$18.7B' },
+    { id:'sol',  sym:'SOL',  quote:'USDT', price:93.79,    rsi:69.9, trend:'BEARISH', vol:'$4.1B'  },
+    { id:'bnb',  sym:'BNB',  quote:'USDT', price:667.85,   rsi:66.0, trend:'BULLISH', vol:'$2.3B'  },
+    { id:'xrp',  sym:'XRP',  quote:'USDT', price:1.51,     rsi:70.8, trend:'BULLISH', vol:'$3.9B'  },
+    { id:'doge', sym:'DOGE', quote:'USDT', price:0.1031,   rsi:65.8, trend:'BULLISH', vol:'$1.8B'  },
+    { id:'ada',  sym:'ADA',  quote:'USDT', price:0.2947,   rsi:62.1, trend:'BULLISH', vol:'$0.9B'  },
+    { id:'link', sym:'LINK', quote:'USDT', price:9.80,     rsi:70.8, trend:'BULLISH', vol:'$0.6B'  },
+    { id:'pol',  sym:'POL',  quote:'USDT', price:0.1043,   rsi:64.9, trend:'BEARISH', vol:'$0.4B'  },
+  ];
+
+  let state = BASE.map(a => ({ ...a, prevPrice: a.price, open: a.price }));
+  let timerSec = 5722;
+  let trades = 0, wins = 0, losses = 0, pnl = 0;
+  let logs = [];
+  let btcHist = [];
+  let selectedId = null;
+
+  // ── HELPERS ──
+  function fmt(p) {
+    if (p >= 1000)  return '$' + p.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+    if (p >= 10)    return '$' + p.toFixed(2);
+    return '$' + p.toFixed(4);
+  }
+
+  function rsiColor(r) {
+    if (r >= 70) return 'var(--bear)';
+    if (r >= 60) return 'var(--warn)';
+    return 'var(--accent)';
+  }
+
+  function getSignal(a) {
+    if (a.rsi >= 70 && a.trend === 'BEARISH') return 'SELL';
+    if (a.rsi <= 35)                           return 'BUY';
+    if (a.trend === 'BULLISH' && a.rsi < 65)   return 'BUY';
+    if (a.trend === 'BEARISH' && a.rsi > 62)   return 'SELL';
+    return 'HOLD';
+  }
+
+  function nowStr() {
+    return new Date().toTimeString().slice(0,8);
+  }
+
+  // ── PRICE UPDATE ──
+  function tick() {
+    state = state.map(a => {
+      const drift = (Math.random() - 0.485) * 0.0025;
+      const newPrice = Math.max(0.0001, a.price * (1 + drift));
+      const rsiShift = (Math.random() - 0.5) * 1.5;
+      const newRsi = Math.min(88, Math.max(22, a.rsi + rsiShift));
+      const flip = Math.random() > 0.97;
+      const newTrend = flip ? (Math.random() > 0.5 ? 'BULLISH' : 'BEARISH') : a.trend;
+      return { ...a, prevPrice: a.price, price: newPrice, rsi: newRsi, trend: newTrend };
+    });
+
+    // BTC history
+    const btc = state.find(a => a.id === 'btc');
+    btcHist.push(btc.price);
+    if (btcHist.length > 40) btcHist.shift();
+
+    // Auto signals → trades
+    state.forEach(a => {
+      const sig = getSignal(a);
+      if (sig === 'BUY' && Math.random() > 0.88) {
+        trades++;
+        const win = Math.random() > 0.44;
+        if (win) wins++; else losses++;
+        const gain = (win ? 1 : -1) * (Math.random() * 12 + 2);
+        pnl += gain;
+        addLog(win ? 'buy' : 'sell',
+          `${win ? 'WIN' : 'LOSS'} LONG ${a.sym}/USDT @ ${fmt(a.price)} → ${win?'+':''}$${gain.toFixed(2)}`);
+      } else if (sig === 'SELL' && Math.random() > 0.90) {
+        trades++;
+        const win = Math.random() > 0.46;
+        if (win) wins++; else losses++;
+        const gain = (win ? 1 : -1) * (Math.random() * 10 + 2);
+        pnl += gain;
+        addLog(win ? 'buy' : 'sell',
+          `${win ? 'WIN' : 'LOSS'} SHORT ${a.sym}/USDT @ ${fmt(a.price)} → ${win?'+':''}$${gain.toFixed(2)}`);
+      }
+    });
+
+    renderAll();
+  }
+
+  // ── RENDER ──
+  function renderAll() {
+    renderTable();
+    renderStats();
+    renderSparkline();
+    renderSignals();
+    document.getElementById('scan-ts').textContent = 'ÚLTIMO SCAN: ' + nowStr();
+    if (selectedId) renderDetail(selectedId);
+  }
+
+  function renderTable() {
+    const body = document.getElementById('market-body');
+    body.innerHTML = state.map(a => {
+      const chg = (a.price - a.prevPrice) / a.prevPrice * 100;
+      const sig  = getSignal(a);
+      const rCol = rsiColor(a.rsi);
+      const rPct = ((a.rsi / 100) * 100).toFixed(0);
+      const sel  = a.id === selectedId ? ' selected' : '';
+      const flashCls = chg > 0.05 ? ' flash-up' : chg < -0.05 ? ' flash-dn' : '';
+
+      return `<div class="mrow${sel}${flashCls}" onclick="selectAsset('${a.id}')">
+        <span class="sym">${a.sym}<span>/USDT</span></span>
+        <span class="price-cell">${fmt(a.price)}</span>
+        <span class="chg ${chg>=0?'up':'dn'}">${chg>=0?'+':''}${chg.toFixed(3)}%</span>
+        <span class="rsi-wrap">
+          <div class="rsi-track"><div class="rsi-fill" style="width:${rPct}%;background:${rCol}"></div></div>
+          <span style="font-size:10px;color:${rCol}">${a.rsi.toFixed(1)}</span>
+        </span>
+        <span class="badge ${a.trend==='BULLISH'?'trend-bull':'trend-bear'}">${a.trend==='BULLISH'?'▲ BULL':'▼ BEAR'}</span>
+        <span class="badge ${sig==='BUY'?'sig-buy':sig==='SELL'?'sig-sell':'sig-hold'}">${sig}</span>
+        <span class="vol-cell">${a.vol}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function renderStats() {
+    const total = wins + losses;
+    const wr    = total > 0 ? ((wins/total)*100).toFixed(1)+'%' : '—';
+    const pnlEl = document.getElementById('s-pnl');
+    pnlEl.textContent = (pnl >= 0 ? '+' : '') + '$' + Math.abs(pnl).toFixed(2);
+    pnlEl.className   = 'stat-value ' + (pnl >= 0 ? 'pos' : 'neg');
+    document.getElementById('s-trades').textContent = trades;
+    document.getElementById('s-wr').textContent = wr;
+    document.getElementById('s-wr').className = 'stat-value ' + (total===0?'mute':parseFloat(wr)>=50?'pos':'neg');
+
+    const buys = state.filter(a => getSignal(a)==='BUY').length;
+    const sels = state.filter(a => getSignal(a)==='SELL').length;
+    const hlds = state.filter(a => getSignal(a)==='HOLD').length;
+    document.getElementById('s-signals').textContent = `${buys}B · ${sels}S · ${hlds}H`;
+  }
+
+  function renderSparkline() {
+    if (btcHist.length < 2) return;
+    const min = Math.min(...btcHist);
+    const max = Math.max(...btcHist);
+    const range = max - min || 1;
+    const el  = document.getElementById('sparkline');
+    el.innerHTML = btcHist.map((v, i) => {
+      const h   = Math.round(((v - min) / range) * 42) + 4;
+      const last = i === btcHist.length - 1;
+      const col  = last ? 'var(--accent)' : (v >= btcHist[0] ? 'rgba(0,255,136,0.5)' : 'rgba(255,68,85,0.5)');
+      return `<div class="spark-bar" style="height:${h}px;background:${col}"></div>`;
+    }).join('');
+    document.getElementById('spark-lo').textContent  = fmt(min);
+    document.getElementById('spark-hi').textContent  = fmt(max);
+    document.getElementById('spark-now').textContent = fmt(btcHist[btcHist.length-1]);
+  }
+
+  function renderSignals() {
+    const total = state.length;
+    const buy  = state.filter(a => getSignal(a)==='BUY').length;
+    const sell = state.filter(a => getSignal(a)==='SELL').length;
+    const hold = state.filter(a => getSignal(a)==='HOLD').length;
+    document.getElementById('bar-buy').style.width  = ((buy/total)*100)+'%';
+    document.getElementById('bar-sell').style.width = ((sell/total)*100)+'%';
+    document.getElementById('bar-hold').style.width = ((hold/total)*100)+'%';
+    document.getElementById('cnt-buy').textContent  = buy;
+    document.getElementById('cnt-sell').textContent = sell;
+    document.getElementById('cnt-hold').textContent = hold;
+
+    const topSig = state
+      .map(a => ({ ...a, sig: getSignal(a) }))
+      .filter(a => a.sig !== 'HOLD')
+      .sort((a,b) => (a.sig==='BUY'&&b.sig==='SELL'?-1:1))[0];
+    if (topSig) {
+      const col = topSig.sig === 'BUY' ? 'var(--bull)' : 'var(--bear)';
+      document.getElementById('top-signal').innerHTML =
+        `<span style="color:${col};font-family:var(--font-hud)">${topSig.sig}</span>
+         &nbsp;${topSig.sym}/USDT @ ${fmt(topSig.price)}
+         <span style="color:var(--text-dim)"> · RSI ${topSig.rsi.toFixed(1)}</span>`;
+    }
+  }
+
+  function addLog(type, msg) {
+    logs.unshift({ ts: nowStr(), type, msg });
+    if (logs.length > 7) logs.pop();
+    const el = document.getElementById('activity-log');
+    el.innerHTML = logs.map(l =>
+      `<div class="log-entry">
+        <span class="log-ts">${l.ts}</span>
+        <span class="log-${l.type}">${l.msg}</span>
+      </div>`
+    ).join('');
+  }
+
+  // ── DETAIL ──
+  function selectAsset(id) {
+    if (selectedId === id) { closeDetail(); return; }
+    selectedId = id;
+    document.getElementById('detail-panel').classList.add('open');
+    renderDetail(id);
+    renderTable();
+    addLog('info', 'DETALLE: ' + id.toUpperCase() + '/USDT abierto');
+  }
+
+  function renderDetail(id) {
+    const a = state.find(x => x.id === id);
+    if (!a) return;
+    const sig = getSignal(a);
+    const chg = ((a.price - a.open) / a.open * 100);
+    document.getElementById('detail-sym').textContent = a.sym + '/USDT — DETALLE';
+    document.getElementById('detail-grid').innerHTML = `
+      <div class="detail-item"><div class="dl">PRECIO</div><div class="dv">${fmt(a.price)}</div></div>
+      <div class="detail-item"><div class="dl">CAMBIO SESIÓN</div><div class="dv" style="color:${chg>=0?'var(--bull)':'var(--bear)'}">${chg>=0?'+':''}${chg.toFixed(3)}%</div></div>
+      <div class="detail-item"><div class="dl">RSI (14)</div><div class="dv" style="color:${rsiColor(a.rsi)}">${a.rsi.toFixed(2)}</div></div>
+      <div class="detail-item"><div class="dl">TENDENCIA</div><div class="dv" style="color:${a.trend==='BULLISH'?'var(--bull)':'var(--bear)'}">${a.trend}</div></div>
+      <div class="detail-item"><div class="dl">SEÑAL BOT</div><div class="dv" style="color:${sig==='BUY'?'var(--bull)':sig==='SELL'?'var(--bear)':'var(--warn)'}">${sig}</div></div>
+      <div class="detail-item"><div class="dl">VOLUMEN 24H</div><div class="dv">${a.vol}</div></div>
+      <div class="detail-item"><div class="dl">PRECIO APERTURA</div><div class="dv">${fmt(a.open)}</div></div>
+      <div class="detail-item"><div class="dl">MODO</div><div class="dv" style="color:var(--text-dim)">VIRTUAL 🧪</div></div>
+    `;
+  }
+
+  function closeDetail() {
+    selectedId = null;
+    document.getElementById('detail-panel').classList.remove('open');
+    renderTable();
+  }
+
+  // ── TIMER ──
+  setInterval(() => {
+    timerSec++;
+    const h = String(Math.floor(timerSec/3600)).padStart(2,'0');
+    const m = String(Math.floor((timerSec%3600)/60)).padStart(2,'0');
+    const s = String(timerSec%60).padStart(2,'0');
+    document.getElementById('timer').textContent = `${h}:${m}:${s}`;
+  }, 1000);
+
+  // ── INIT ──
+  addLog('info', 'NEXUS v2.0 INICIADO — MODO VIRTUAL ACTIVO');
+  addLog('info', 'ESCANEANDO 9 PARES: BTC ETH SOL BNB XRP DOGE ADA LINK POL');
+  btcHist = Array.from({length:20}, (_,i) => 73890 + (Math.random()-0.5)*600 - i*8);
+  renderAll();
+  setInterval(tick, 3000);
+</script>
+</body>
+</html>
